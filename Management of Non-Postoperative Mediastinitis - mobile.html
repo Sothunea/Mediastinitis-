@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Management of Non-Postoperative Mediastinitis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html, body {
+            height: 100%;
+            overflow: hidden; /* Prevent body from scrolling */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            flex-shrink: 0;
+        }
+        .main-layout {
+            display: flex;
+            flex-grow: 1;
+            min-height: 0; /* Crucial for flexbox children to scroll correctly */
+        }
+        #nav-column {
+            flex-shrink: 0;
+            overflow-y: auto;
+            background-color: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            /* Mobile styles: hidden off-screen by default */
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100%;
+            z-index: 50;
+            width: 75%;
+            max-width: 320px;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease-in-out;
+        }
+        #nav-column.open {
+            transform: translateX(0);
+        }
+        #resizer {
+            display: none; /* Hidden by default, shown on desktop */
+        }
+        #content-column {
+            flex-grow: 1;
+            overflow-y: auto;
+            position: relative;
+            min-width: 0; /* Prevents content from overflowing its container */
+        }
+        .lesson-chapter-btn.tab-active {
+            background-color: #f5f3ff; /* violet-50 */
+            color: #6d28d9; /* violet-700 */
+            font-weight: 600;
+            border-left-color: #7c3aed; /* violet-600 */
+        }
+        .lesson-chapter-btn.tab-inactive {
+            color: #374151; /* gray-700 */
+            border-left-color: transparent;
+        }
+         .lesson-chapter-btn.tab-inactive:hover {
+             background-color: #f9fafb; /* gray-50 */
+             border-left-color: #d1d5db; /* gray-300 */
+        }
+        .lesson-content {
+            display: none;
+        }
+        .lesson-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .details-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+        .details-content.open {
+            max-height: 1500px; /* Large enough to not clip content */
+        }
+        .tooltip {
+            cursor: pointer;
+            border-bottom: 1px dotted #0ea5e9;
+            position: relative;
+        }
+        .dynamic-tooltip {
+            visibility: hidden;
+            position: fixed;
+            background-color: #1f2937;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px 10px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            max-width: 300px;
+        }
+        .dynamic-tooltip.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+        .zoom-controls {
+            position: sticky;
+            top: 1rem;
+            right: 1rem;
+            float: right;
+            display: flex;
+            gap: 0.5rem;
+            background-color: rgba(255,255,255,0.8);
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            backdrop-filter: blur(4px);
+            z-index: 40;
+            margin-bottom: 1rem;
+        }
+        .zoom-btn {
+            width: 2rem;
+            height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f1f5f9; /* slate-100 */
+            border-radius: 9999px;
+            cursor: pointer;
+            color: #475569; /* slate-600 */
+            transition: background-color 0.2s;
+        }
+        .zoom-btn:hover {
+            background-color: #e2e8f0; /* slate-200 */
+        }
+        #menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 49;
+            display: none;
+        }
+        #menu-overlay.active {
+            display: block;
+        }
+        .algorithm-step {
+            position: relative;
+            padding-left: 2.5rem; 
+        }
+        .algorithm-step:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            left: 1.25rem;
+            top: 2rem;
+            bottom: -1rem;
+            width: 2px;
+            background-color: #e2e8f0; /* slate-200 */
+        }
+         .algorithm-icon {
+            position: absolute;
+            left: 0;
+            top: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 9999px;
+            background-color: #fff;
+            border: 2px solid #e2e8f0; /* slate-200 */
+        }
+        
+        /* Desktop styles using Tailwind's md breakpoint */
+        @media (min-width: 768px) {
+            #nav-column {
+                position: static; /* Reset for desktop */
+                transform: translateX(0);
+                width: 25%; /* Initial desktop width */
+            }
+            #resizer {
+                display: block;
+                flex-shrink: 0;
+                width: 8px;
+                cursor: col-resize;
+                background-color: #f1f5f9; /* slate-100 */
+                transition: background-color 0.2s;
+                touch-action: none;
+            }
+            #resizer:hover, #resizer.active {
+                background-color: #a855f7; /* purple-500 */
+            }
+        }
+    </style>
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- Header -->
+    <header class="text-center py-4 sm:py-6 px-4 relative flex items-center justify-between md:justify-center">
+        <!-- Hamburger Menu Button -->
+        <button id="menu-toggle" class="md:hidden p-2 rounded-md hover:bg-slate-200">
+            <svg class="h-6 w-6 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+        <div class="text-center">
+            <h1 class="text-xl sm:text-3xl font-bold text-slate-900">Management of Non-Postoperative Mediastinitis</h1>
+            <p class="text-sm text-slate-500 mt-1">Prepared by Dr. TUO Sothunea</p>
+        </div>
+        <!-- Spacer for mobile view to center title -->
+        <div class="w-10 h-10 md:hidden"></div>
+    </header>
+    
+    <div id="menu-overlay"></div>
+
+    <!-- Two-column layout container -->
+    <div class="main-layout">
+        <!-- Left Column: Vertical Navigation -->
+        <aside id="nav-column">
+            <nav class="flex flex-col space-y-1 p-2 sm:p-4">
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="definition">1. Definition & Etiology</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="diagnosis">2. Diagnosis</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="pathophysiology">3. Pathophysiology</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="classification">4. DNM Classifications</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="management">5. Management Principles</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="supportive_care">6. ICU & Supportive Care</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="surgery">7. Surgical Approaches</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="complications">8. Post-Treatment Complications</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="prognosis">9. Prognosis</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="microbiology">10. Microbiology & Antibiotics</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="algorithm">11. Summary Algorithm</button>
+                <button class="lesson-chapter-btn w-full text-left p-3 rounded-md transition-colors duration-150 border-l-4" data-tab="references">12. References</button>
+            </nav>
+        </aside>
+
+        <!-- Resizer Handle -->
+        <div id="resizer"></div>
+
+        <!-- Right Column: Content -->
+        <main id="content-column" class="p-4 sm:p-6 lg:p-8">
+            <div id="content-wrapper" class="relative">
+                <div class="zoom-controls">
+                     <button id="zoom-out" class="zoom-btn" title="Zoom Out">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg>
+                    </button>
+                    <button id="zoom-in" class="zoom-btn" title="Zoom In">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                    </button>
+                </div>
+                <div id="content-box" class="bg-white rounded-xl shadow-lg border border-slate-200 p-6 sm:p-8">
+                    <!-- Content Sections will be injected here by JS -->
+                    <div id="content-definition" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Definition & Etiology</h3>
+                         <div class="space-y-6">
+                            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                                <h5 class="font-bold text-blue-800">Definition</h5>
+                                <p class="mt-1 text-blue-700">Non-postoperative mediastinitis is a life-threatening infection of the mediastinal space that is not a direct complication of a surgical procedure.</p>
+                            </div>
+                            <div class="bg-green-50 border-l-4 border-green-500 p-4 rounded-r-lg">
+                                <h5 class="font-bold text-green-800">Common Causes</h5>
+                                 <ul class="list-disc list-inside mt-2 space-y-2 text-green-700">
+                                    <li>
+                                        <strong>Esophageal Perforation:</strong> Can be spontaneous (Boerhaave syndrome), iatrogenic (e.g., after endoscopy), or from foreign body ingestion.
+                                    </li>
+                                    <li>
+                                        <strong><span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span>:</strong> A severe infection that originates in the oropharynx (e.g., odontogenic abscess, peritonsillar abscess) and spreads down the deep neck fascial planes into the mediastinum.
+                                    </li>
+                                    <li>
+                                        <strong>Trauma:</strong> Penetrating or blunt trauma to the chest or neck can introduce bacteria into the mediastinum.
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="mt-8 bg-fuchsia-50 border border-fuchsia-200 rounded-lg p-5">
+                                <div class="flex items-start space-x-4">
+                                    <div class="flex-shrink-0">
+                                        <svg class="h-6 w-6 text-fuchsia-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-bold text-fuchsia-800">Key Takeaway</h5>
+                                        <p class="mt-2 text-fuchsia-700">This is a surgical emergency. Early recognition of the source is critical as it dictates the management approach. <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span> and esophageal perforation are the most common culprits.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-diagnosis" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Diagnosis</h3>
+                        <div class="bg-indigo-50 p-6 rounded-lg border border-indigo-200">
+                            <p class="mb-4 text-indigo-800">Early diagnosis is paramount and relies on a high index of clinical suspicion combined with definitive imaging.</p>
+                            <div class="space-y-4">
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Estrera's Diagnostic Criteria for DNM (1983)</h4>
+                                    <p class="text-sm text-slate-600 mt-1">These classic criteria are essential for confirming a diagnosis of <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span>:</p>
+                                    <ol class="list-decimal list-inside mt-2 text-slate-700 space-y-1">
+                                        <li>Clinical manifestation of severe oropharyngeal or cervical infection.</li>
+                                        <li>Radiological features characteristic of mediastinitis.</li>
+                                        <li>Documentation of necrotizing infection at operation or postmortem examination.</li>
+                                        <li>Establishment of a relationship between the oropharyngeal/cervical infection and the mediastinal process.</li>
+                                    </ol>
+                                </div>
+                                 <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Key Radiological Signs on CT Scan</h4>
+                                    <p class="text-sm text-slate-600 mt-1">A contrast-enhanced <span class="tooltip" data-tooltip="Computed Tomography">CT</span> of the neck and chest is the gold standard for diagnosis. Key findings include:</p>
+                                    <ul class="list-disc list-inside mt-2 text-slate-700 space-y-1">
+                                        <li>Widening of the mediastinum.</li>
+                                        <li>Mediastinal fat stranding or infiltration.</li>
+                                        <li>Fluid collections or abscesses (may have air-fluid levels).</li>
+                                        <li>Presence of gas bubbles (mediastinal emphysema).</li>
+                                        <li>Pleural and/or pericardial effusions.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-pathophysiology" class="lesson-content">
+                       <h3 class="text-2xl font-bold mb-4 text-slate-800">Pathophysiology</h3>
+                        <p class="mb-4 text-slate-600">The progression of mediastinitis can be understood in three distinct stages. The clinical presentation and <span class="tooltip" data-tooltip="Computed Tomography">CT</span> findings evolve as the infection worsens.</p>
+                       <div class="space-y-4">
+                            <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
+                               <h4 class="font-bold text-yellow-800">Stage I: Inflammatory / Edematous Phase</h4>
+                               <p class="mt-1 text-yellow-700">This is the earliest stage, characterized by a diffuse inflammatory response.</p>
+                               <ul class="list-disc list-inside mt-2 text-sm text-yellow-700 space-y-1">
+                                   <li><strong>Symptoms:</strong> Fever, neck/chest pain, odynophagia (painful swallowing).</li>
+                                   <li><strong><span class="tooltip" data-tooltip="Computed Tomography">CT</span> Findings:</strong> Subtle findings like mediastinal fat stranding and fascial thickening.</li>
+                               </ul>
+                           </div>
+                           <div class="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-r-lg">
+                               <h4 class="font-bold text-orange-800">Stage II: Suppurative / Necrotic Phase</h4>
+                               <p class="mt-1 text-orange-700">The infection progresses, leading to the formation of pus and early tissue death.</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-orange-700 space-y-1">
+                                   <li><strong>Symptoms:</strong> Worsening pain, signs of sepsis (tachycardia, hypotension), toxic appearance.</li>
+                                   <li><strong><span class="tooltip" data-tooltip="Computed Tomography">CT</span> Findings:</strong> Small fluid collections, phlegmon, and possibly locules of gas.</li>
+                               </ul>
+                           </div>
+                           <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg">
+                               <h4 class="font-bold text-red-800">Stage III: Abscess / Advanced Necrosis Phase</h4>
+                               <p class="mt-1 text-red-700">This is the most severe stage, with well-formed abscesses and extensive tissue destruction.</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-red-700 space-y-1">
+                                   <li><strong>Symptoms:</strong> Septic shock, multiorgan failure.</li>
+                                   <li><strong><span class="tooltip" data-tooltip="Computed Tomography">CT</span> Findings:</strong> Large, well-defined abscess cavities, often with air-fluid levels and significant necrosis.</li>
+                               </ul>
+                           </div>
+                       </div>
+                    </div>
+                    <div id="content-classification" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">DNM Classifications for Surgical Strategy</h3>
+                        <p class="mb-4 text-slate-600">Several classifications based on <span class="tooltip" data-tooltip="Computed Tomography">CT</span> findings help guide the surgical approach for <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span>.</p>
+                        <div class="space-y-4">
+                            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 details-toggle">
+                                <button class="w-full text-left font-semibold text-slate-800 flex justify-between items-center">
+                                    <span>Endo/Yamamoto Classification</span>
+                                    <span class="transform transition-transform duration-300 text-fuchsia-500">▼</span>
+                                </button>
+                                <div class="details-content mt-4 border-t pt-4">
+                                    <ul class="list-disc list-inside text-slate-700 space-y-3">
+                                        <li><strong class="text-blue-700">Type I:</strong> Infection is limited to the superior mediastinum, above the tracheal carina.</li>
+                                        <li><strong class="text-green-700">Type IIA:</strong> Infection extends into the lower anterior mediastinum, below the carina.</li>
+                                        <li><strong class="text-orange-700">Type IIB:</strong> Infection extends into both the lower anterior and posterior mediastinum.</li>
+                                    </ul>
+                                    <img src="https://media.springernature.com/full/springer-static/image/art%3A10.1007%2Fs12262-022-03651-6/MediaObjects/12262_2022_3651_Fig1_HTML.png" 
+                                         alt="Endo Classification Diagram" 
+                                         class="mt-4 rounded-lg border w-full max-w-md mx-auto"
+                                         onerror="this.outerHTML='<div class=\'text-center p-4 bg-red-50 rounded-lg\'><p class=\'text-red-700\'>Image could not be loaded directly.</p><a href=\'https://media.springernature.com/full/springer-static/image/art%3A10.1007%2Fs12262-022-03651-6/MediaObjects/12262_2022_3651_Fig1_HTML.png\' target=\'_blank\' class=\'text-blue-600 hover:underline\'>Click here to view the diagram</a></div>'">
+                                    <p class="text-xs text-slate-500 mt-2 text-center">Source: Endo S, et al. Jpn J Thorac Cardiovasc Surg. 1999.</p>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 details-toggle">
+                                <button class="w-full text-left font-semibold text-slate-800 flex justify-between items-center">
+                                    <span>Guan et al. Classification (2021)</span>
+                                    <span class="transform transition-transform duration-300 text-fuchsia-500">▼</span>
+                                </button>
+                                <div class="details-content mt-4 border-t pt-4 space-y-4">
+                                    <div>
+                                        <strong class="text-blue-700">Type Ia: Anterosuperior Mediastinum</strong>
+                                        <p class="text-sm">Infection is confined to the anterosuperior mediastinum.</p>
+                                        <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7944333/figure/f1/" target="_blank" class="mt-2 inline-block text-sm text-blue-600 hover:underline">View Diagram for Type Ia →</a>
+                                    </div>
+                                    <div>
+                                        <strong class="text-green-700">Type Ib: Anterior Mediastinum</strong>
+                                        <p class="text-sm">Infection involves the entire anterior mediastinum.</p>
+                                        <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7944333/figure/f2/" target="_blank" class="mt-2 inline-block text-sm text-blue-600 hover:underline">View Diagram for Type Ib →</a>
+                                    </div>
+                                    <div>
+                                        <strong class="text-orange-700">Type II: Posterior Mediastinum</strong>
+                                        <p class="text-sm">Infection involves the posterosuperior or entire posterior mediastinum.</p>
+                                        <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7944333/figure/f3/" target="_blank" class="mt-2 inline-block text-sm text-blue-600 hover:underline">View Diagram for Type II →</a>
+                                    </div>
+                                    <div>
+                                        <strong class="text-red-700">Type III: Whole Mediastinum</strong>
+                                        <p class="text-sm">Infection involves both the anterior and posterior mediastinum.</p>
+                                        <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7944333/figure/f4/" target="_blank" class="mt-2 inline-block text-sm text-blue-600 hover:underline">View Diagram for Type III →</a>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-4">Source: Guan X, et al. Ann Transl Med. 2021.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-management" class="lesson-content">
+                         <h3 class="text-2xl font-bold mb-4 text-slate-800">Management Principles</h3>
+                         <p class="mb-6 text-slate-600">Treatment must be aggressive and tailored to the pathophysiological stage of the disease.</p>
+                         <div class="space-y-12">
+                            <!-- Stage I Management -->
+                            <div class="bg-blue-50 p-6 rounded-lg border border-blue-200">
+                                <h5 class="text-center font-bold text-lg text-blue-800 mb-6">Stage I: Inflammatory Phase Management</h5>
+                                <div class="flex flex-col items-center">
+                                    <div class="flowchart-node bg-slate-100 border-slate-400">Patient with Fever, Chest Pain<br><small>(Suspect Stage I Mediastinitis)</small></div>
+                                    <div class="flowchart-arrow"></div>
+                                    <div class="flowchart-node bg-slate-100 border-slate-400"><span class="tooltip" data-tooltip="Computed Tomography">CT</span> Scan shows fat stranding, fascial thickening</div>
+                                    <div class="flowchart-arrow"></div>
+                                    <div class="flowchart-node bg-sky-100 border-sky-400 w-full max-w-lg">
+                                        <p class="font-semibold">Primary Medical Management</p>
+                                        <ul class="list-disc list-inside mt-2 text-sm text-left">
+                                            <li>Admit to <span class="tooltip" data-tooltip="Intensive Care Unit">ICU</span> for close monitoring</li>
+                                            <li>Start <span class="tooltip" data-tooltip="Intravenous">IV</span> Broad-Spectrum Antibiotics</li>
+                                            <li>Obtain early surgical consultation</li>
+                                            <li>Consider serial <span class="tooltip" data-tooltip="Computed Tomography">CT</span> scans to monitor progression</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Stage II/III Management -->
+                            <div class="bg-red-50 p-6 rounded-lg border border-red-200">
+                                <h5 class="text-center font-bold text-lg text-red-800 mb-6">Stage II & III: Suppurative & Abscess Phase Management</h5>
+                                <div class="flex flex-col items-center">
+                                    <div class="flowchart-node bg-slate-100 border-slate-400">Patient with Sepsis, Worsening Pain<br><small>(Suspect Stage II/III)</small></div>
+                                    <div class="flowchart-arrow"></div>
+                                    <div class="flowchart-node bg-slate-100 border-slate-400"><span class="tooltip" data-tooltip="Computed Tomography">CT</span> Scan shows fluid collections, gas, or frank abscess</div>
+                                    <div class="flowchart-arrow"></div>
+                                    <div class="flowchart-node bg-rose-100 border-rose-400 w-full max-w-lg">
+                                        <p class="font-semibold">Urgent Surgical Intervention</p>
+                                        <ul class="list-disc list-inside mt-2 text-sm text-left">
+                                            <li>Continue broad-spectrum antibiotics</li>
+                                            <li><strong>Surgical Drainage is MANDATORY</strong></li>
+                                            <li>Protect the airway (may require intubation)</li>
+                                            <li>Provide nutritional support (e.g., enteral feeding)</li>
+                                            <li>Consider repeated debridement if necessary</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                         </div>
+                    </div>
+                    <div id="content-supportive_care" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">ICU & Supportive Care</h3>
+                        <p class="mb-4 text-slate-600">Aggressive supportive care in an <span class="tooltip" data-tooltip="Intensive Care Unit">ICU</span> setting is as critical as surgery for patient survival.</p>
+                        <div class="space-y-4">
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h4 class="font-semibold text-lg text-slate-800">Airway Management</h4>
+                                <p class="text-sm text-slate-600 mt-1">Deep neck swelling can rapidly lead to airway compromise. Maintain a low threshold for early intubation or tracheostomy, especially before transport or surgery.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h4 class="font-semibold text-lg text-slate-800">Hemodynamic Support</h4>
+                                <p class="text-sm text-slate-600 mt-1">Patients are often septic. Management includes aggressive fluid resuscitation and vasopressors (e.g., norepinephrine) to maintain adequate mean arterial pressure and organ perfusion.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h4 class="font-semibold text-lg text-slate-800">Nutritional Support</h4>
+                                <p class="text-sm text-slate-600 mt-1">These patients are in a highly catabolic state. Early nutritional support is vital.</p>
+                                <ul class="list-disc list-inside mt-2 text-slate-700 space-y-1 text-sm">
+                                    <li><strong>Enteral nutrition</strong> is preferred if the gut is functional. This can be delivered via a nasogastric tube (if no esophageal injury) or a surgically placed feeding jejunostomy.</li>
+                                    <li><strong>Parenteral nutrition (<span class="tooltip" data-tooltip="Total Parenteral Nutrition">TPN</span>)</strong> is reserved for cases where the gut cannot be used (e.g., prolonged ileus, esophageal diversion).</li>
+                                </ul>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h4 class="font-semibold text-lg text-slate-800">Glycemic Control</h4>
+                                <p class="text-sm text-slate-600 mt-1">Sepsis often causes hyperglycemia, which impairs immune function. Tight glycemic control with an insulin infusion is often necessary, especially in diabetic patients.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-surgery" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Surgical Approaches</h3>
+                        <p class="mb-6 text-slate-600">The choice of surgical approach is dictated by the <span class="tooltip" data-tooltip="Computed Tomography">CT</span>-based classification to ensure adequate drainage of all infected spaces.</p>
+                         <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-slate-700 text-lg mb-2">Surgical Strategy based on Endo/Yamamoto Classification</h4>
+                                 <div class="p-4 bg-slate-50 rounded-lg border">
+                                    <ul class="list-disc list-inside mt-2 text-sm text-slate-600 space-y-2">
+                                        <li><strong>Type I (Upper Mediastinum):</strong> Can often be managed with transcervical drainage alone.</li>
+                                        <li><strong>Type IIA (Lower Anterior):</strong> Requires additional drainage via transcervical and subxiphoid approaches.</li>
+                                        <li><strong>Type IIB (Lower Ant. & Post.):</strong> Requires more extensive intervention, including thoracotomy for wide debridement.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-slate-700 text-lg mb-2">Surgical Strategy based on Guan et al. Classification</h4>
+                                <div class="p-4 bg-slate-50 rounded-lg border">
+                                    <ul class="list-disc list-inside mt-2 text-sm text-slate-600 space-y-2">
+                                        <li><strong>Type Ia (Anterosuperior):</strong> Transcervical mediastinal drainage is typically sufficient.</li>
+                                        <li><strong>Type Ib (Anterior):</strong> Requires thoracic drainage via thoracotomy, <span class="tooltip" data-tooltip="Video-Assisted Thoracoscopic Surgery">VATS</span>, or a subxiphoid approach.</li>
+                                        <li><strong>Type II (Posterior):</strong> Requires thoracic drainage via thoracotomy or <span class="tooltip" data-tooltip="Video-Assisted Thoracoscopic Surgery">VATS</span>.</li>
+                                        <li><strong>Type III (Whole):</strong> Requires aggressive, wide drainage, often via unilateral or bilateral thoracotomy/<span class="tooltip" data-tooltip="Video-Assisted Thoracoscopic Surgery">VATS</span>.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                             <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h5 class="font-semibold text-slate-800">Additional Procedures</h5>
+                                <ul class="list-disc list-inside mt-2 text-sm text-slate-600 space-y-1">
+                                    <li><strong>Esophageal Repair/Diversion:</strong> If esophageal perforation is the cause, it must be addressed. This may involve primary repair, stenting, or creating a cervical esophagostomy to divert saliva.</li>
+                                    <li><strong>Feeding Jejunostomy:</strong> A feeding tube placed in the small intestine to provide nutrition while the esophagus or pharynx heals.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                     <div id="content-complications" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Post-Treatment Complications</h3>
+                        <div class="bg-rose-50 p-6 rounded-lg border border-rose-200">
+                            <p class="mb-4 text-rose-800">Despite aggressive treatment, patients remain at high risk for serious complications.</p>
+                            <div class="space-y-4">
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Recurrent or Persistent Abscess</h4>
+                                    <p class="text-sm text-slate-600 mt-1">Caused by inadequate initial drainage. Patients who fail to improve clinically require repeat <span class="tooltip" data-tooltip="Computed Tomography">CT</span> imaging and may need a second-look operation for further debridement.</p>
+                                </div>
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Vascular Injury</h4>
+                                    <p class="text-sm text-slate-600 mt-1">The necrotizing process can erode into major vessels like the aorta, great vessels, or pulmonary artery, leading to catastrophic hemorrhage. This is a rare but often fatal complication.</p>
+                                </div>
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Sepsis and Multi-Organ Dysfunction Syndrome (MODS)</h4>
+                                    <p class="text-sm text-slate-600 mt-1">The most common cause of death. Uncontrolled infection leads to a systemic inflammatory response, resulting in shock and failure of organs such as the lungs (<span class="tooltip" data-tooltip="Acute Respiratory Distress Syndrome">ARDS</span>), kidneys, and liver.</p>
+                                </div>
+                                 <div class="bg-white p-4 rounded-lg border">
+                                    <h4 class="font-semibold text-lg text-slate-800">Long-Term Sequelae</h4>
+                                    <p class="text-sm text-slate-600 mt-1">Survivors may face long-term issues, including esophageal strictures (after perforation), chronic chest wall pain, and retained fluid collections requiring further intervention.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-prognosis" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Prognosis</h3>
+                        <p class="mb-4 text-slate-600">The prognosis of <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span> is serious, but has improved with early diagnosis and aggressive, classification-guided surgical management. Mortality is directly related to the extent of the infection and the patient's clinical state on admission.</p>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                            <h5 class="font-bold text-blue-800">Prognosis by Classification & Risk Factors</h5>
+                            <p class="mt-2 text-blue-700">Studies have shown a clear link between the extent of mediastinal involvement and patient outcomes. More extensive disease carries a significantly higher mortality rate.</p>
+                            <ul class="list-disc list-inside mt-2 space-y-2 text-sm text-blue-700">
+                                <li>According to the study by Guan et al. (2021), patients with infection involving the whole mediastinum (<strong>Type III</strong>) had the highest mortality rate at <strong>27.6%</strong>. In contrast, patients with localized disease (<strong>Type Ia</strong>) had <strong>0%</strong> mortality in the same study.</li>
+                                <li>A retrospective evaluation by Chen M, et al. (2024) found that <strong>Endo Type IIB</strong> was an independent risk factor for mortality.</li>
+                                <li>The presence of <strong>septic shock</strong> on admission is a major independent predictor of mortality. Deu-Martín et al. (2010) found it to be the only independent predictor in their multivariate analysis.</li>
+                                <li>Other identified risk factors include advanced age, diabetes, and other comorbidities.</li>
+                            </ul>
+                            <p class="mt-3 text-blue-700">This highlights that early diagnosis, prompt surgical intervention tailored to the specific classification, and aggressive management of sepsis are critical to improving survival.</p>
+                        </div>
+                    </div>
+                    <div id="content-microbiology" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Microbiology & Antibiotics</h3>
+                        <p class="mb-6 text-slate-600">Identifying the causative organisms is crucial for targeted antibiotic therapy.</p>
+                        <div class="space-y-4">
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h5 class="font-semibold">Bacteriologic Examination</h5>
+                                <p class="text-sm text-slate-600 mt-1">Definitive microbiologic diagnosis relies on intraoperative specimen collection. It is essential to obtain samples of pus and necrotic tissue during the surgical debridement. These specimens should be sent immediately for:</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-slate-600">
+                                    <li>Gram stain</li>
+                                    <li>Aerobic culture and sensitivity</li>
+                                    <li>Anaerobic culture and sensitivity</li>
+                                    <li>Fungal culture (especially in immunocompromised patients)</li>
+                                </ul>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg border">
+                                <h5 class="font-semibold">Common Organisms</h5>
+                                <p class="text-sm text-slate-600 mt-1">The infection is usually a mix of aerobic and anaerobic bacteria, reflecting the oral flora.</p>
+                                <ul class="list-disc list-inside mt-2 text-sm text-slate-600">
+                                    <li>Aerobes: <em>Streptococcus</em> species, <em>Staphylococcus aureus</em> (including <span class="tooltip" data-tooltip="Methicillin-resistant Staphylococcus aureus">MRSA</span>), Gram-negative rods (<span class="tooltip" data-tooltip="Gram-negative rods">GNR</span>).</li>
+                                    <li>Anaerobes: <em>Fusobacterium</em>, <em>Prevotella</em>, <em>Peptostreptococcus</em>.</li>
+                                </ul>
+                            </div>
+                            <div class="p-4 bg-yellow-50 border-l-4 border-yellow-500 rounded-r-lg">
+                                <h5 class="font-bold text-yellow-800">Tropical Considerations: Melioidosis</h5>
+                                <p class="mt-1 text-yellow-700">In endemic regions, particularly Southeast Asia and Northern Australia, it is crucial to consider <strong><em>Burkholderia pseudomallei</em></strong>, the causative agent of melioidosis. This can present as deep neck abscesses and <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span>. It requires specific, prolonged antibiotic therapy (e.g., Ceftazidime or Meropenem followed by eradication therapy).</p>
+                            </div>
+                            <div class="bg-teal-50 border-l-4 border-teal-500 p-4 rounded-r-lg">
+                                <h5 class="font-bold text-teal-800">Empiric Antibiotic Coverage</h5>
+                                <p class="mt-1 text-teal-700">Initial therapy must be broad-spectrum and started immediately, then tailored to culture results.</p>
+                                <ul class="list-disc list-inside mt-2 space-y-2 text-teal-700">
+                                    <li><strong>Backbone (Anti-pseudomonal beta-lactam):</strong>
+                                        <ul class="list-disc list-inside ml-4">
+                                            <li>Meropenem</li>
+                                            <li>Piperacillin-Tazobactam (Pip-Tazo)</li>
+                                        </ul>
+                                    </li>
+                                    <li><strong>PLUS <span class="tooltip" data-tooltip="Methicillin-resistant Staphylococcus aureus">MRSA</span> Coverage:</strong>
+                                        <ul class="list-disc list-inside ml-4">
+                                            <li>Vancomycin</li>
+                                            <li>Linezolid</li>
+                                        </ul>
+                                    </li>
+                                     <li><strong>PLUS Anaerobic Coverage (if not using Meropenem):</strong>
+                                        <ul class="list-disc list-inside ml-4">
+                                            <li>Metronidazole</li>
+                                            <li>Clindamycin (also adds toxin-binding properties)</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-algorithm" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Summary Algorithm</h3>
+                        <div class="space-y-8">
+                            <div class="algorithm-step">
+                                <div class="algorithm-icon">
+                                    <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">1. Clinical Suspicion</h4>
+                                <p class="text-slate-600">Patient presents with signs of deep neck infection (pain, swelling, odynophagia) plus signs of systemic toxicity (fever, tachycardia) or chest symptoms.</p>
+                            </div>
+                            <div class="algorithm-step">
+                                 <div class="algorithm-icon">
+                                   <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">2. Initial Resuscitation & Labs</h4>
+                                <p class="text-slate-600">Follow <span class="tooltip" data-tooltip="Airway, Breathing, Circulation">ABC</span>s. Secure airway if compromised. Start <span class="tooltip" data-tooltip="Intravenous">IV</span> fluids and broad-spectrum antibiotics immediately. Draw blood cultures and inflammatory markers.</p>
+                            </div>
+                             <div class="algorithm-step">
+                                <div class="algorithm-icon">
+                                    <svg class="h-6 w-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">3. Diagnostic Imaging</h4>
+                                 <p class="text-slate-600">Obtain an urgent <strong>contrast-enhanced <span class="tooltip" data-tooltip="Computed Tomography">CT</span> scan of the neck and chest</strong> to confirm diagnosis, identify the source, and determine the extent of infection.</p>
+                            </div>
+                             <div class="algorithm-step">
+                                <div class="algorithm-icon">
+                                    <svg class="h-6 w-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">4. Staging & Classification</h4>
+                                <p class="text-slate-600">Based on <span class="tooltip" data-tooltip="Computed Tomography">CT</span> findings, classify the <span class="tooltip" data-tooltip="Descending Necrotizing Mediastinitis">DNM</span> using a system like Endo/Yamamoto or Guan et al. to guide the surgical plan.</p>
+                            </div>
+                             <div class="algorithm-step">
+                                 <div class="algorithm-icon text-green-600">
+                                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">5. Definitive Management</h4>
+                                <p class="text-slate-600"><strong>Stage I:</strong> Consider medical management with close observation. <br><strong>Stage II/III:</strong> Proceed to <strong>emergent surgical debridement and drainage</strong>. The surgical approach (cervical, thoracic, or combined) is determined by the classification.</p>
+                            </div>
+                            <div class="algorithm-step">
+                                <div class="algorithm-icon text-cyan-600">
+                                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V7a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2h-2l-2 2z"></path></svg>
+                                </div>
+                                <h4 class="text-lg font-semibold text-slate-800 mb-1">6. Post-procedural Care</h4>
+                                <p class="text-slate-600">Admit to <span class="tooltip" data-tooltip="Intensive Care Unit">ICU</span> for continued resuscitation and organ support. Tailor antibiotics based on culture results. Monitor for complications and consider repeat imaging or re-operation if the patient fails to improve.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="content-references" class="lesson-content">
+                        <h3 class="text-2xl font-bold mb-4 text-slate-800">Key References</h3>
+                        <div class="max-w-4xl mx-auto space-y-4">
+                            <ol class="list-decimal list-inside space-y-4">
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">Estrera AS, Landay MJ, Grisham JM, Sinn DP, Platt MR. Descending necrotizing mediastinitis. Surg Gynecol Obstet. 1983;157(6):545-52.</span>
+                                </li>
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">Freeman RK, Vallières E, Verrier ED, Karmy-Jones R, Wood DE. Descending necrotizing mediastinitis: an analysis of the effects of serial surgical debridement on patient mortality. J Thorac Cardiovasc Surg. 2000;119(2):260-7.</span>
+                                    <a href="https://pubmed.ncbi.nlm.nih.gov/10649195/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PubMed →</a>
+                                </li>
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">Guan X, Liang X, Liang X, et al. A new classification of descending necrotizing mediastinitis and surgical strategies. Ann Transl Med. 2021;9(4):356.</span>
+                                    <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7944333/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PMC →</a>
+                                </li>
+                                 <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">Yamamoto K, et al. A new clinical classification for descending necrotizing mediastinitis. Gen Thorac Cardiovasc Surg. 2018;66(10):586-592.</span>
+                                    <a href="https://pubmed.ncbi.nlm.nih.gov/29948293/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PubMed →</a>
+                                </li>
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">Endo S, Murayama F, Hasegawa T, et al. Guideline of surgical management based on diffusion of descending necrotizing mediastinitis. Jpn J Thorac Cardiovasc Surg. 1999;47(1):14-9.</span>
+                                    <a href="https://pubmed.ncbi.nlm.nih.gov/10077888/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PubMed →</a>
+                                </li>
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                     <span class="font-semibold text-fuchsia-600">Chen M, Lei L, Jiang Z, et al. Risk Factors of Mortality and Clinical Characteristics in Descending Necrotizing Mediastinitis: A Retrospective Evaluation of 181 Patients. Ear Nose Throat J. 2024 Nov 29:1455613241304277.</span>
+                                    <a href="https://pubmed.ncbi.nlm.nih.gov/39614422/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PubMed →</a>
+                                </li>
+                                <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                     <span class="font-semibold text-fuchsia-600">Deu-Martín M, Saez-Barba M, López Sanz I, et al. Mortality risk factors in descending necrotizing mediastinitis. Arch Bronconeumol. 2010;46(4):182-7.</span>
+                                    <a href="https://pubmed.ncbi.nlm.nih.gov/20227809/" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-500 hover:underline mt-2 inline-block">View on PubMed →</a>
+                                </li>
+                                 <li class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                                    <span class="font-semibold text-fuchsia-600">IDSA Clinical Practice Guidelines. Infectious Diseases Society of America.</span>
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- CORE APP LOGIC ---
+            const mainNavButtons = document.querySelectorAll('.lesson-chapter-btn');
+            const lessonContentDivs = document.querySelectorAll('.lesson-content');
+            const contentColumn = document.getElementById('content-column');
+            const menuToggle = document.getElementById('menu-toggle');
+            const navColumn = document.getElementById('nav-column');
+            const menuOverlay = document.getElementById('menu-overlay');
+            
+            function closeMenu() {
+                navColumn.classList.remove('open');
+                menuOverlay.classList.remove('active');
+            }
+
+            function setActiveLessonTab(tabId) {
+                // Scroll to top of content area
+                contentColumn.scrollTop = 0;
+
+                 mainNavButtons.forEach(btn => {
+                    if (btn.dataset.tab === tabId) {
+                        btn.classList.add('tab-active');
+                        btn.classList.remove('tab-inactive');
+                    } else {
+                        btn.classList.remove('tab-active');
+                        btn.classList.add('tab-inactive');
+                    }
+                });
+
+                lessonContentDivs.forEach(div => {
+                    if (div.id === `content-${tabId}`) {
+                        div.classList.add('active');
+                    } else {
+                        div.classList.remove('active');
+                    }
+                });
+
+                if (window.innerWidth < 768) {
+                    closeMenu();
+                }
+            }
+
+            mainNavButtons.forEach(button => {
+                button.addEventListener('click', () => setActiveLessonTab(button.dataset.tab));
+            });
+            
+            menuToggle.addEventListener('click', () => {
+                navColumn.classList.toggle('open');
+                menuOverlay.classList.toggle('active');
+            });
+
+            menuOverlay.addEventListener('click', closeMenu);
+
+            const allDetailsToggles = document.querySelectorAll('.details-toggle');
+            allDetailsToggles.forEach(toggle => {
+                const button = toggle.querySelector('button');
+                const content = toggle.querySelector('.details-content');
+                
+                if (button && content) {
+                    const arrow = button.querySelector('span:last-child');
+                    button.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        content.classList.toggle('open');
+                        if (arrow) {
+                           arrow.style.transform = content.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+                        }
+                    });
+                }
+            });
+            
+            // --- DYNAMIC TOOLTIP LOGIC ---
+            let activeTooltip = null;
+
+            function showTooltip(e) {
+                const target = e.target.closest('.tooltip');
+                if (!target || !target.dataset.tooltip) return;
+                
+                activeTooltip = document.createElement('div');
+                activeTooltip.className = 'dynamic-tooltip';
+                activeTooltip.textContent = target.dataset.tooltip;
+                document.body.appendChild(activeTooltip);
+
+                const targetRect = target.getBoundingClientRect();
+                const tooltipRect = activeTooltip.getBoundingClientRect();
+                
+                let newTop = targetRect.top - tooltipRect.height - 5;
+                let newLeft = targetRect.left + (targetRect.width / 2) - (tooltipRect.width / 2);
+
+                if (newLeft < 5) newLeft = 5;
+                if (newLeft + tooltipRect.width > window.innerWidth - 5) {
+                    newLeft = window.innerWidth - tooltipRect.width - 5;
+                }
+                if (newTop < 5) newTop = targetRect.bottom + 5;
+                
+                activeTooltip.style.left = `${newLeft}px`;
+                activeTooltip.style.top = `${newTop}px`;
+                
+                setTimeout(() => {
+                    if (activeTooltip) activeTooltip.classList.add('visible');
+                }, 10);
+            }
+
+            function hideTooltip() {
+                if (activeTooltip) {
+                    activeTooltip.remove();
+                    activeTooltip = null;
+                }
+            }
+            
+            document.addEventListener('mouseover', showTooltip);
+            document.addEventListener('mouseout', hideTooltip);
+
+            // --- RESIZER LOGIC FOR MOUSE AND TOUCH ---
+            const resizer = document.getElementById('resizer');
+            const minNavWidth = 150; // Minimum width in pixels
+
+            const resize = (e) => {
+                const clientX = e.clientX ?? e.touches[0].pageX;
+                if (clientX === undefined) return;
+
+                const newNavWidth = clientX;
+                 if (newNavWidth > minNavWidth && newNavWidth < (window.innerWidth * 0.6)) {
+                    navColumn.style.width = newNavWidth + 'px';
+                 } else if (newNavWidth <= minNavWidth) {
+                     navColumn.style.width = minNavWidth + 'px';
+                 }
+            };
+            
+            const stopResize = () => {
+                resizer.classList.remove('active');
+                window.removeEventListener('mousemove', resize);
+                window.removeEventListener('mouseup', stopResize);
+                window.removeEventListener('touchmove', resize);
+                window.removeEventListener('touchend', stopResize);
+            };
+
+            resizer.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                resizer.classList.add('active');
+                window.addEventListener('mousemove', resize);
+                window.addEventListener('mouseup', stopResize);
+            });
+            
+            resizer.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                resizer.classList.add('active');
+                window.addEventListener('touchmove', resize);
+                window.addEventListener('touchend', stopResize);
+            });
+
+            // --- ZOOM LOGIC FOR FONT SIZE ---
+            const zoomInBtn = document.getElementById('zoom-in');
+            const zoomOutBtn = document.getElementById('zoom-out');
+            const contentBox = document.getElementById('content-box');
+            
+            const originalFontSizes = new Map();
+            let zoomElementsCaptured = false;
+
+            function captureOriginalFontSizes() {
+                if (zoomElementsCaptured && originalFontSizes.size > 0) return;
+                const elementsToZoom = contentBox.querySelectorAll('h3, h4, h5, p, li, strong, span, a');
+                elementsToZoom.forEach(el => {
+                    originalFontSizes.set(el, parseFloat(window.getComputedStyle(el).fontSize));
+                });
+                zoomElementsCaptured = true;
+            }
+
+            let currentZoomFactor = 1.0;
+            const zoomStep = 0.05;
+            const minZoom = 0.7;
+            const maxZoom = 1.5;
+
+            function applyTextZoom() {
+                captureOriginalFontSizes();
+                originalFontSizes.forEach((originalSize, element) => {
+                    element.style.fontSize = (originalSize * currentZoomFactor) + 'px';
+                });
+            }
+            
+            zoomInBtn.addEventListener('click', () => {
+                if(currentZoomFactor < maxZoom) {
+                    currentZoomFactor += zoomStep;
+                    applyTextZoom();
+                }
+            });
+
+            zoomOutBtn.addEventListener('click', () => {
+                if (currentZoomFactor > minZoom) { 
+                    currentZoomFactor -= zoomStep;
+                    applyTextZoom();
+                }
+            });
+
+            // --- Set initial state ---
+            setActiveLessonTab('definition');
+        });
+    </script>
+</body>
+</html>
